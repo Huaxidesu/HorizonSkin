@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.7.11",
+  "package": "com.huaxidesu.horizonskin.mixins",
+  "plugin": "com.huaxidesu.horizonskin.mixins.Plugin",
+  "refmap": "mixins.horizonskin.refmap.json",
+  "target": "@env(DEFAULT)",
+  "client": [
+    "MixinSkinManager"
+  ],
+  "compatibilityLevel": "JAVA_8"
+}
+

@@ -1,0 +1,12 @@
+# 构建与运行产物
+/build/
+/out/
+/run/
+/.gradle/
+*.class
+*.log
+logs/
+/tmp/
+
+# 本地开发文档与验收产物不入库
+/doc/

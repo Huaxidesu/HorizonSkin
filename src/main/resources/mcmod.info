@@ -1,0 +1,16 @@
+[
+  {
+    "modid": "${modId}",
+    "name": "${modName}",
+    "description": "Client-side modern skin application for Minecraft 1.7.10, compatible with SimpleSkinBackport and reusing AEMobileChat SkinCache.",
+    "version": "${modVersion}",
+    "mcversion": "${minecraftVersion}",
+    "url": "https://github.com/Huaxidesu/HorizonSkin",
+    "updateUrl": "",
+    "authorList": ["Huaxidesu"],
+    "credits": "",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": []
+  }
+]
