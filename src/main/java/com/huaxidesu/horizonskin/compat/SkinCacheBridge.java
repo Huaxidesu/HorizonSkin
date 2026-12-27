@@ -6,8 +6,19 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
 
-/** 以反射方式复用 AEMobileChat 的 SkinApi；AEMobileChat 缺失时不加载其任何类。 */
+/**
+ * 以反射方式复用 HorizonChat 的本地 SkinCache。
+ *
+ * <p>优先使用更名后的 {@code dev.dsmnh.horizon.chat.skin.api}，同时保留对旧
+ * AEMobileChat {@code com.huaxidesu.gtnchat.skin.api} 的回退。聊天模组缺失或尚未初始化时不加载其任何类。
+ */
 public final class SkinCacheBridge {
+
+    /** 新版包在前，旧包只用于已安装旧聊天模组的客户端。 */
+    static final String[] API_PACKAGES = {
+        "dev.dsmnh.horizon.chat.skin.api",
+        "com.huaxidesu.gtnchat.skin.api"
+    };
 
     public enum State {
         FOUND,
@@ -50,30 +61,52 @@ public final class SkinCacheBridge {
     private static synchronized void init() {
         if (initialized) return;
         initialized = true;
-        try {
-            ClassLoader loader = SkinCacheBridge.class.getClassLoader();
-            Class<?> api = Class.forName("com.huaxidesu.gtnchat.skin.api.SkinApi", false, loader);
-            Class<?> provider = Class.forName("com.huaxidesu.gtnchat.skin.api.SkinProvider", false, loader);
-            Class<?> identity = Class.forName("com.huaxidesu.gtnchat.skin.api.SkinIdentity", false, loader);
-            Method apiProvider = api.getMethod("provider");
-            Object instance = apiProvider.invoke(null);
-            if (instance == null) return;
-            Method id = provider.getMethod("id");
-            Object idValue = id.invoke(instance);
-            if ("disabled".equals(String.valueOf(idValue))) return;
-            skinApiClass = api;
-            providerInterface = provider;
-            providerMethod = apiProvider;
-            identityOfMethod = identity.getMethod("of", UUID.class, String.class);
-            resolveMethod = provider.getMethod("resolve", identity);
-            readTextureMethod = provider.getMethod("readTexture", String.class);
-            available = true;
-        } catch (Throwable ignored) {
-            // AEMobileChat 未安装或 SkinCache 尚未初始化：保持不可用，不输出堆栈到客户端日志。
-            available = false;
-            // 允许其它模组稍后完成初始化后再次探测。
-            initialized = false;
+        ClassLoader loader = SkinCacheBridge.class.getClassLoader();
+        for (String pkg : API_PACKAGES) {
+            try {
+                if (bind(loader, pkg)) return;
+            } catch (ClassNotFoundException ignored) {
+                // 该代聊天模组未安装，继续尝试下一候选包名。
+            } catch (Throwable ignored) {
+                // 包名存在但接口尚不可用，允许稍后重试；不向客户端日志输出反射堆栈。
+            }
         }
+        available = false;
+        // 类可能由稍后完成的模组初始化或服务安装后才可用；下次查询重新探测。
+        initialized = false;
+    }
+
+    /** 绑定一个包名的 SkinApi；返回 true 表示已取得可用 provider。 */
+    private static boolean bind(ClassLoader loader, String pkg) throws Exception {
+        Class<?> api = Class.forName(pkg + ".SkinApi", false, loader);
+        Class<?> provider = Class.forName(pkg + ".SkinProvider", false, loader);
+        Class<?> identity = Class.forName(pkg + ".SkinIdentity", false, loader);
+        Method apiProvider = api.getMethod("provider");
+        Object instance = apiProvider.invoke(null);
+        if (instance == null) return false;
+        Method id = provider.getMethod("id");
+        Object idValue = id.invoke(instance);
+        if ("disabled".equals(String.valueOf(idValue))) return false;
+        skinApiClass = api;
+        providerInterface = provider;
+        providerMethod = apiProvider;
+        identityOfMethod = identity.getMethod("of", UUID.class, String.class);
+        resolveMethod = provider.getMethod("resolve", identity);
+        readTextureMethod = provider.getMethod("readTexture", String.class);
+        available = true;
+        return true;
+    }
+
+    /** 测试用：丢弃已绑定的反射入口，使下一次查询按真实初始化流程重新探测。 */
+    static synchronized void resetForTests() {
+        initialized = false;
+        available = false;
+        skinApiClass = null;
+        providerInterface = null;
+        providerMethod = null;
+        identityOfMethod = null;
+        resolveMethod = null;
+        readTextureMethod = null;
     }
 
     public static boolean isAvailable() {
