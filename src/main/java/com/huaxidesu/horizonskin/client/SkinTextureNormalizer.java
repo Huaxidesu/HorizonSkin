@@ -13,7 +13,8 @@ public final class SkinTextureNormalizer {
 
     private SkinTextureNormalizer() {}
 
-    public static BufferedImage normalize(byte[] png) throws IOException {
+    /** 校验并解码皮肤 PNG；渲染归一化与头像投影共用此入口。 */
+    public static BufferedImage decodePng(byte[] png) throws IOException {
         if (png == null || png.length < 8) throw new IOException("empty skin image");
         if (!(png[0] == (byte) 0x89 && png[1] == 'P' && png[2] == 'N' && png[3] == 'G')) {
             throw new IOException("not a PNG image");
@@ -25,6 +26,13 @@ public final class SkinTextureNormalizer {
         if (width < 64 || width > 4096 || width % 64 != 0 || (height != width && height != width / 2)) {
             throw new IOException("unsupported skin size " + width + "x" + height);
         }
+        return source;
+    }
+
+    public static BufferedImage normalize(byte[] png) throws IOException {
+        BufferedImage source = decodePng(png);
+        int width = source.getWidth();
+        int height = source.getHeight();
         int scale = width / 64;
         BufferedImage normalized = source;
         if (scale > 1) {
@@ -46,7 +54,8 @@ public final class SkinTextureNormalizer {
         return output;
     }
 
-    private static int averageRegion(BufferedImage image, int left, int top, int span) {
+    /** 将皮肤的一个逻辑像素区域按 alpha 加权平均，供高清渲染缩放与头像投影复用。 */
+    public static int averageRegion(BufferedImage image, int left, int top, int span) {
         long alphaSum = 0L, red = 0L, green = 0L, blue = 0L;
         for (int y = top; y < top + span; y++) {
             for (int x = left; x < left + span; x++) {
@@ -65,6 +74,15 @@ public final class SkinTextureNormalizer {
         int gr = (int) (green / alphaSum);
         int b = (int) (blue / alphaSum);
         return a << 24 | r << 16 | gr << 8 | b;
+    }
+
+    /** 按帽子层自身 alpha 叠到底层像素上。 */
+    public static int blend(int base, int over, int overAlpha) {
+        int inv = 255 - overAlpha;
+        int r = (((over >> 16) & 0xff) * overAlpha + ((base >> 16) & 0xff) * inv) / 255;
+        int g = (((over >> 8) & 0xff) * overAlpha + ((base >> 8) & 0xff) * inv) / 255;
+        int b = ((over & 0xff) * overAlpha + (base & 0xff) * inv) / 255;
+        return 0xff000000 | r << 16 | g << 8 | b;
     }
 
     /**
